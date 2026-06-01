@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="didUP Famiglia">
+    <meta name="theme-color" content="#2b4c7e">
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" href="https://cdn-icons-png.flaticon.com/512/2940/2940654.png"> <!-- Zaino -->
+    <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/2940/2940654.png"> <!-- Zaino -->
+    <title>didUP Portale Famiglia - NextGen Desktop</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-firestore-compat.js"></script>
+</head>
+<body>
+
+<div class="sidebar-toggle" id="sidebar-toggle-btn" title="Apri Menu">☰</div>
+
+<div class="desktop-layout">
+    <aside class="sidebar">
+        <div class="sidebar-brand" style="display:flex; flex-direction:column; align-items:center; gap:5px;">
+            <div style="font-size:24px; font-weight:900; color:var(--argo-blue-text);">didUP</div>
+            <div class="brand-sub">NEXTGEN • FAMIGLIA</div>
+        </div>
+        
+        <div class="sidebar-section">
+            <h4 class="sidebar-section-title">Anno di Corso (TrED)</h4>
+            <div class="segmented-control-row tred-selector" id="tred-year-selector">
+                <button class="segment-btn active" onclick="setTredYear(1)">1</button>
+                <button class="segment-btn" onclick="setTredYear(2)">2</button>
+                <button class="segment-btn" onclick="setTredYear(3)">3</button>
+                <button class="segment-btn" onclick="setTredYear(4)">4</button>
+            </div>
+        </div>
+
+        <!-- Box per Creazione Account / Login -->
+        <div id="auth-box" class="auth-card">
+            <p>Sincronizza i tuoi voti e accedi ai dati da ogni dispositivo.</p>
+            <button class="btn-primary" style="width: 100%; font-size: 11px; background-color: #3b82f6;" onclick="handleAuth()">Crea Account / Accedi</button>
+        </div>
+        <div id="user-profile-box" class="user-profile-summary" onclick="openModal('user-settings-modal')" style="cursor:pointer; display:none;" title="Clicca per personalizzare">
+            <div class="avatar-circle" id="user-avatar">?</div>
+            <div class="user-info">
+                <p class="u-name" id="display-name">Caricamento...</p>
+                <p class="u-class" id="display-class">...</p>
+            </div>
+        </div>
+        <div class="sidebar-footer">
+            <div class="menu-item" onclick="toggleTheme()" style="margin-bottom: 15px; padding: 12px; background: rgba(0,0,0,0.03); border-radius:15px;">
+                <span id="theme-toggle-icon">🌙</span>
+                <span id="theme-toggle-text" style="font-weight:700;">Tema Notte</span>
+            </div>
+            <div class="live-sync-indicator">
+                <div class="pulse-dot"></div>
+                <span id="live-timestamp-desktop">Sincronizzato in tempo reale</span>
+            </div>
+        </div>
+    </aside>
+
+    <main class="main-content">
+
+        <section id="tab-home" class="desktop-tab-page active">
+            <div class="page-header">
+                <div class="header-flex-container">
+                    <div class="header-titles">
+                        <h4 style="font-size: 11px; color: var(--argo-blue-text); font-weight: 800; text-transform: uppercase; margin-bottom: 2px;">Bentornato, <span id="display-name-welcome">Studente</span></h4>
+                        <h2 id="home-title-display">Home Dashboard</h2>
+                        <p id="home-subtitle-display">Caricamento dati...</p>
+                    </div>
+                    <button class="header-reset-btn" onclick="clearLocalCache()" title="Svuota cache">
+                        <span>🔄</span><span class="reset-btn-text">RESET</span> <!-- Icona e testo per il reset -->
+                    </button>
+                </div>
+            </div>
+            <div class="stats-top-row">
+                <div class="premium-card text-center">
+                    <div style="display: flex; justify-content: center; align-items: center; margin-bottom: 10px;">
+                        <h3>Media Generale</h3>
+                    </div>
+                    <div class="radial-progress-container margin-top-15">
+                        <div class="circle-progress-desktop" id="circle-border">
+                            <div class="circle-inner-value">
+                                <span id="global-average-display">N.D.</span>
+                                <span id="predicted-avg-display" class="predicted-small">Prev: --</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="home-averages-period-breakdown" style="margin-top:12px; font-size:11px; color:var(--text-sub); line-height: 1.6;"></div>
+                </div>
+                <div class="premium-card target-card">
+                    <h3 style="font-size:14px;">Obiettivo Media</h3>
+                    <p class="stats-subtext" style="margin-bottom:12px;">Imposta il tuo traguardo</p>
+                    <div class="target-input-group">
+                        <label style="font-size:11px;font-weight:700;">TARGET:</label>
+                        <input type="number" id="target-avg-input" value="" placeholder="--" step="0.1" min="1" max="10" oninput="recalculateDesktopSystem()">
+                    </div>
+                    <div id="target-analysis-hook" class="target-advice-list"></div>
+
+                    <!-- Sezione Presenze Compattata -->
+                    <div class="mini-stats-inline-row">
+                        <div class="mini-stat-info"><h5>Assenze</h5><p id="stat-assenze">0</p></div>
+                        <div class="mini-stat-info divider"><h5>Ritardi</h5><p id="stat-ritardi">0</p></div>
+                        <div class="mini-stat-info"><h5>Uscite</h5><p id="stat-uscite">0</p></div>
+                    </div>
+                </div>
+                <div class="premium-card text-center">
+                    <h3 style="font-size:14px;margin-bottom:15px;">Rapporto Presenze</h3>
+                    <div class="pie-chart-container">
+                        <div id="attendance-pie-chart" class="pie-chart"></div>
+                        <div class="pie-legend">
+                            <div class="legend-item"><span class="dot g-green"></span> Presenze (<span id="perc-presenze">0</span>%)</div>
+                            <div class="legend-item"><span class="dot g-red"></span> Assenze (<span id="perc-assenze">0</span>%)</div>
+                        </div>
+                    </div>
+                    <p class="stats-subtext margin-top-10">Totale ore assenza: <b id="total-hours-abs">0</b>h / 1236h</p>
+                </div>
+            </div>
+            <div class="dashboard-grid">
+                <div class="home-scroll-wrapper">
+                    <!-- ORARIO DI OGGI -->
+                    <section id="home-today-timetable-section">
+                        <div class="scroll-section-header">
+                            <div class="header-icon i-teal">📅</div>
+                            <h3>Orario di Oggi</h3>
+                        </div>
+                        <div id="home-today-timetable-hook" class="horizontal-scroll-container"></div>
+                    </section>
+
+                    <!-- OBIETTIVI SETTIMANALI HOME -->
+                    <section id="weekly-goals-section" style="display: none;">
+                        <div class="scroll-section-header">
+                            <div class="header-icon i-blue">🎯</div>
+                            <h3>Obiettivi Settimanali</h3>
+                        </div>
+                        <div id="weekly-goals-hook"></div>
+                    </section>
+
+                    <!-- SMART STUDY ADVISOR HOME -->
+                    <section id="study-advisor-home-container" style="display: none;">
+                        <div class="scroll-section-header">
+                            <div class="header-icon i-purple">🧠</div>
+                            <h3>Consigli di Studio Intelligenti</h3>
+                        </div>
+                        <div id="study-plan-hook-home"></div>
+                    </section>
+
+                    <section>
+                        <div class="scroll-section-header"><div class="header-icon i-red">🚩</div><h3>Da Giustificare</h3></div>
+                        <div class="horizontal-scroll-container" id="home-justifications-scroll"></div>
+                    </section>
+                    <section>
+                        <div class="scroll-section-header"><div class="header-icon i-blue">📝</div><h3>Prossimi Compiti</h3></div>
+                        <div class="horizontal-scroll-container" id="home-homework-scroll"></div>
+                    </section>
+                    <section>
+                        <div class="scroll-section-header"><div class="header-icon i-teal">🗓️</div><h3>Eventi & Circolari</h3></div>
+                        <div class="horizontal-scroll-container" id="home-events-scroll"></div>
+                    </section>
+                    <section>
+                        <div class="scroll-section-header"><div class="header-icon i-gold">🌟</div><h3>Ultimi Voti</h3></div>
+                        <div class="horizontal-scroll-container" id="home-grades-scroll"></div>
+                    </section>
+                    <section>
+                        <div class="scroll-section-header"><div class="header-icon i-purple">🔔</div><h3>Promemoria Verifiche</h3></div>
+                        <div class="horizontal-scroll-container" id="home-reminders-scroll"></div>
+                    </section>
+                </div>
+            </div>
+        </section>
+
+        <section id="tab-diario" class="desktop-tab-page">
+            <div class="page-header flex-row-justify">
+                <div>
+                    <h2>Diario & Planning Scolastico</h2>
+                    <p>Visualizzazione e pianificazione delle scadenze dei compiti.</p>
+                </div>
+                <button class="btn-primary" onclick="openModal('homework-modal')">＋ Nuovo Compito Assegnato</button>
+            </div>
+
+            <!-- SMART STUDY ADVISOR DIARIO -->
+            <div id="study-plan-hook-diario" class="margin-top-20"></div>
+
+            <div class="segmented-control-row margin-top-15">
+                <button class="segment-btn active" id="view-giorno" onclick="setDiarioView('giorno')">GIORNO</button>
+                <button class="segment-btn" id="view-settimana" onclick="setDiarioView('settimana')">SETTIMANA</button>
+                <button class="segment-btn" id="view-mese" onclick="setDiarioView('mese')">MESE</button>
+            </div>
+            <div class="premium-card margin-top-20">
+                <div class="card-subheader-context">
+                    <h4 id="diario-title-label">Attività ed Esercizi Ordinati</h4>
+                    <span class="badge-count" id="homework-counter-badge">0 Compiti</span>
+                </div>
+                <div class="diario-grid-container margin-top-15" id="diario-cards-hook"></div>
+            </div>
+        </section>
+
+        <section id="tab-voti" class="desktop-tab-page">
+            <div class="page-header flex-row-justify">
+                <div>
+                    <h2>Registro delle Valutazioni</h2>
+                    <p>Analisi delle prove scritte, orali e pratiche divise per periodo.</p>
+                </div>
+                <button class="btn-primary teal-btn" onclick="launchSubjectModal()">＋ Aggiungi Nuova Materia</button>
+                <button class="btn-primary" onclick="openModal('pdf-import-modal')" style="background-color:#0ea5e9;margin-left:10px;">📄 Importa da PDF</button>
+                <button class="btn-primary" onclick="downloadPDFReport()" style="background-color:#e11d48;margin-left:10px;">📊 Scarica Report PDF</button>
+            </div>
+            <div class="flex-row-justify margin-top-15">
+                <div class="segmented-control-row">
+                    <button class="segment-btn" id="btn-p-primo" onclick="filterPeriod('primo')">1° QUADRIMESTRE</button>
+                    <button class="segment-btn" id="btn-p-secondo" onclick="filterPeriod('secondo')">2° QUADRIMESTRE</button>
+                    <button class="segment-btn active" id="btn-p-intero" onclick="filterPeriod('intero')">INTERO ANNO</button>
+                </div>
+            </div>
+            <div id="tab-voti-header-info" class="margin-top-20"></div>
+            <div class="premium-card margin-top-20">
+                <div class="chart-header-container">
+                    <div>
+                        <h3>Andamento Analitico delle Valutazioni</h3>
+                        <p class="stats-subtext">Grafico delle medie mensili ponderate</p>
+                    </div>
+                    <div class="live-average-banner" id="voti-period-average-badge">Media Periodo: N.D.</div>
+                </div>
+                <div class="chart-box-wrapper margin-top-15" style="height: 220px; position: relative;">
+                    <canvas id="main-grades-chart"></canvas>
+                </div>
+            </div>
+            <div class="margin-top-20" id="desktop-subjects-accordion-container"></div>
+        </section>
+
+        <section id="tab-orario" class="desktop-tab-page">
+            <div class="page-header flex-row-justify">
+                <div>
+                    <h2>Orario Scolastico Settimanale</h2>
+                    <p>Visualizza e gestisci la tua tabella delle lezioni settimanali.</p>
+                </div>
+            </div>
+            <div class="premium-card">
+                <div class="timetable-container" id="timetable-grid-hook"></div>
+            </div>
+        </section>
+
+        <section id="tab-scrutinio" class="desktop-tab-page">
+            <div class="page-header">
+                <h2>Esiti Scrutinio & Tabellone Finale</h2>
+                <p>Quadro dei voti formali scrutinati dal Consiglio di Classe con conteggio ore assenza.</p>
+            </div>
+            <div class="scrutinio-layout-split margin-top-20">
+                <div class="scrutinio-sidebar-menu">
+                    <div class="scrutinio-nav-block active" id="scrut-menu-primo" onclick="switchScrutinioPeriod('primo')">
+                        <h5>Primo Quadrimestre</h5><p>Valutazioni intermedie</p>
+                    </div>
+                    <div class="scrutinio-nav-block" id="scrut-menu-secondo" onclick="switchScrutinioPeriod('secondo')">
+                        <h5>Scrutinio Finale</h5><p>Esiti di fine anno scolastico</p>
+                    </div>
+                </div>
+                <div class="premium-card table-card-holder">
+                    <h3 id="scrutinio-table-title">Quadro Informativo Valutazioni</h3>
+                    <div class="scrutinio-table-responsive margin-top-15">
+                        <table class="scrutinio-premium-table">
+                            <thead>
+                                <tr>
+                                    <th>Insegnamento / Disciplina</th>
+                                    <th class="text-center">Ore Assenza</th>
+                                    <th class="text-center">Voto Scrutinio</th>
+                                    <th class="text-right">Azioni</th>
+                                </tr>
+                            </thead>
+                            <tbody id="scrutinio-tbody-hook"></tbody>
+                        </table>
+                    </div>
+                </div>
+                
+                <!-- NUOVO GRAFICO STORICO STUDIO -->
+                <div class="premium-card margin-top-20 grid-col-span-full">
+                    <h3>Produttività Studio (Ultimi 7 Giorni)</h3>
+                    <p class="stats-subtext">Monitoraggio dei task completati tramite l'Assistente di Studio</p>
+                    <div style="height: 200px; position: relative; margin-top: 15px;">
+                        <canvas id="study-history-chart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="tab-promemoria" class="desktop-tab-page">
+            <div class="page-header flex-row-justify">
+                <div>
+                    <h2>Promemoria Verifiche & Interrogazioni</h2>
+                    <p>Gestisci le date delle prove programmate per non farti cogliere impreparato.</p>
+                </div>
+                <button class="btn-primary teal-btn" onclick="openModal('reminder-modal')">＋ Nuovo Promemoria</button>
+            </div>
+            <div class="premium-card margin-top-20">
+                <div class="card-subheader-context"><h4>Prove e Verifiche in Programma</h4></div>
+                <div id="reminders-cards-hook" class="diario-grid-container margin-top-15"></div>
+            </div>
+        </section>
+
+        <section id="tab-eventi" class="desktop-tab-page">
+            <div class="page-header flex-row-justify">
+                <div>
+                    <h2>Gestione Comunicazioni & Eventi</h2>
+                    <p>Visualizza e gestisci le circolari d'istituto e gli eventi scolastici.</p>
+                </div>
+                <button class="btn-primary teal-btn" onclick="openModal('event-modal')">＋ Nuova Comunicazione</button>
+            </div>
+            <div class="premium-card margin-top-20">
+                <div class="card-subheader-context"><h4>Archivio Circolari ed Eventi</h4></div>
+                <div id="events-management-hook" class="diario-grid-container margin-top-15"></div>
+            </div>
+        </section>
+
+        <section id="tab-appello" class="desktop-tab-page">
+            <div class="page-header flex-row-justify">
+                <div>
+                    <h2>Eventi Appello & Presenze</h2>
+                    <p>Registro dettagliato di assenze, ritardi ed uscite anticipate.</p>
+                </div>
+                <button class="btn-primary" onclick="openModal('attendance-modal')">＋ Registra Evento Appello</button>
+            </div>
+            <div class="premium-card margin-top-20">
+                <div class="card-subheader-context"><h4>Elenco Eventi Registrati</h4></div>
+                <div id="attendance-list-hook" class="diario-grid-container margin-top-15"></div>
+            </div>
+        </section>
+
+    </main>
+</div>
+
+<nav class="bottom-nav">
+    <div class="nav-btn active" id="btn-nav-home" onclick="switchDesktopTab('home')">
+        <span class="nav-btn-icon"></span><span>Home</span>
+    </div>
+    <div class="nav-btn" id="btn-nav-diario" onclick="switchDesktopTab('diario')">
+        <span class="nav-btn-icon"></span><span>Diario</span>
+    </div>
+    <div class="nav-btn" id="btn-nav-orario" onclick="switchDesktopTab('orario')"> <!-- Corretto il typo -->
+        <span class="nav-btn-icon"></span><span>Orario</span>
+    </div>
+    <div class="nav-btn" id="btn-nav-menu" onclick="toggleFullMenu()">
+        <span class="nav-btn-icon"></span><span>Menu</span>
+    </div>
+</nav>
+
+<div id="menu-overlay" class="menu-overlay">
+    <div class="menu-header-full">
+        <h2>Menu Principale</h2>
+        <button class="close-btn" style="font-size: 30px;" onclick="toggleFullMenu()">×</button>
+    </div>
+    <div class="menu-grid">
+        <div class="menu-item" onclick="switchDesktopTab('voti')"><span class="menu-emoji">📊</span><span>Voti</span></div>
+        <div class="menu-item" onclick="switchDesktopTab('diario')"><span class="menu-emoji">📝</span><span>Diario</span></div>
+        <div class="menu-item" onclick="switchDesktopTab('scrutinio')"><span class="menu-emoji">🎓</span><span>Scrutinio</span></div>
+        <div class="menu-item" onclick="switchDesktopTab('eventi')"><span class="menu-emoji">📢</span><span>Comunicazioni</span></div>
+        <div class="menu-item" onclick="switchDesktopTab('promemoria')"><span class="menu-emoji">🔔</span><span>Prove</span></div>
+        <div class="menu-item" onclick="switchDesktopTab('appello')"><span class="menu-emoji">🏃</span><span>Appello</span></div>
+        <div class="menu-item" onclick="switchDesktopTab('orario')"><span class="menu-emoji">📅</span><span>Orario</span></div>
+        <div class="menu-item" onclick="openModal('vacations-modal')"><span class="menu-emoji">🏖️</span><span>Vacanze</span></div>
+        <div class="menu-item" onclick="exportDatabase()"><span class="menu-emoji">📤</span><span>Esporta</span></div>
+        <div class="menu-item" onclick="document.getElementById('import-db-input').click()"><span class="menu-emoji">📥</span><span>Importa</span></div>
+        <div class="menu-item" onclick="resetToDefaultSubjects()"><span class="menu-emoji">🔄</span><span style="color:#ef4444;">Reset</span></div>
+    </div>
+</div>
+<input type="file" id="import-db-input" style="display:none" accept=".json" onchange="importDatabase(event)">
+
+<div id="homework-modal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>Pianifica Nuovo Compito</h3>
+            <button class="close-btn" aria-label="Chiudi" onclick="closeModal('homework-modal')">×</button>
+        </div>
+        <div class="modal-body">
+            <div class="form-group">
+                <label>Descrizione Attività Assegnata</label>
+                <input type="text" id="hw-title" placeholder="Es: Studiare pag. 120-135 ed effettuare esercizi">
+            </div>
+            <div class="form-group">
+                <label>Materia di Riferimento</label>
+                <select id="hw-subject-select"></select>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Data Scadenza</label>
+                    <input type="date" id="hw-date">
+                </div>
+                <div class="form-group">
+                    <label>Priorità</label>
+                    <select id="hw-priority">
+                        <option value="Bassa">🟢 Bassa Priorità</option>
+                        <option value="Media" selected>🟡 Media</option>
+                        <option value="Alta">🔴 Alta</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn-cancel" onclick="closeModal('homework-modal')">Annulla</button>
+            <button class="btn-primary" onclick="commitHomework()">Salva nel Diario</button>
+        </div>
+    </div>
+</div>
+
+<div id="timetable-modal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>Imposta Lezione</h3>
+            <button class="close-btn" aria-label="Chiudi" onclick="closeModal('timetable-modal')">×</button>
+        </div>
+        <input type="hidden" id="tt-day-idx">
+        <input type="hidden" id="tt-hour-idx">
+        <div class="modal-body">
+            <div class="form-group">
+                <label>Materia</label>
+                <select id="tt-subject-select"></select>
+            </div>
+            <div class="form-group">
+                <label>Docente / Professore</label>
+                <input type="text" id="tt-teacher" placeholder="Es: Prof. Rossi">
+            </div>
+            <div class="form-group">
+                <label>Aula / Note</label>
+                <input type="text" id="tt-room" placeholder="Es: Aula 3, Lab Info...">
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn-cancel" onclick="clearTimetableCell()">Rimuovi</button>
+            <button class="btn-primary teal-btn" onclick="saveTimetableCell()">Salva Lezione</button>
+        </div>
+    </div>
+</div>
+
+<div id="reminder-modal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>Nuovo Promemoria Prova</h3>
+            <button class="close-btn" aria-label="Chiudi" onclick="closeModal('reminder-modal')">×</button>
+        </div>
+        <div class="modal-body">
+            <div class="form-group">
+                <label>Argomento della Prova</label>
+                <input type="text" id="rem-title" placeholder="Es: Interrogazione su Dante o Verifica di Matematica">
+            </div>
+            <div class="form-group">
+                <label>Materia</label>
+                <select id="rem-subject-select"></select>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Data</label>
+                    <input type="date" id="rem-date">
+                </div>
+                <div class="form-group">
+                    <label>Tipo di Prova</label>
+                    <select id="rem-type">
+                        <option value="Verifica">Verifica Scritta</option>
+                        <option value="Interrogazione">Interrogazione Orale</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn-cancel" onclick="closeModal('reminder-modal')">Annulla</button>
+            <button class="btn-primary teal-btn" onclick="commitReminder()">Aggiungi Promemoria</button>
+        </div>
+    </div>
+</div>
+
+<div id="event-modal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>Crea Nuova Comunicazione</h3>
+            <button class="close-btn" aria-label="Chiudi" onclick="closeModal('event-modal')">×</button>
+        </div>
+        <div class="modal-body">
+            <div class="form-group">
+                <label>Oggetto della Comunicazione</label>
+                <input type="text" id="event-title" placeholder="Es: Assemblea d'Istituto o Circolare n. 145">
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Data Evento</label>
+                    <input type="date" id="event-date">
+                </div>
+                <div class="form-group">
+                    <label>Categoria</label>
+                    <select id="event-category">
+                        <option value="Circolare">📄 Circolare</option>
+                        <option value="Evento">📅 Evento Scolastico</option>
+                        <option value="Avviso">⚠️ Avviso Urgente</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn-cancel" onclick="closeModal('event-modal')">Annulla</button>
+            <button class="btn-primary teal-btn" onclick="commitEvent()">Pubblica Comunicazione</button>
+        </div>
+    </div>
+</div>
+
+<div id="subject-modal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3 id="subject-modal-title">Nuova Disciplina Scolastica</h3>
+            <button class="close-btn" aria-label="Chiudi" onclick="closeModal('subject-modal')">×</button>
+        </div>
+        <div class="modal-body">
+            <div class="form-group">
+                <label>Nome Insegnamento</label>
+                <input type="text" id="subject-name" placeholder="Es: Matematica Applicata, Fisica...">
+            </div>
+            <div class="form-group">
+                <label>Obiettivo Media (Target Materia)</label>
+                <input type="number" id="subject-target" placeholder="Es: 7.5" step="0.1" min="1" max="10">
+            </div>
+            <div class="form-group">
+                <label>Colore Identificativo</label>
+                <input type="color" id="subject-color" value="#59beba" style="height: 40px; border: none; padding: 0; width: 100%; border-radius: 6px;">
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn-cancel" onclick="closeModal('subject-modal')">Annulla</button>
+            <button class="btn-primary teal-btn" id="btn-save-subject" onclick="saveSubject()">Registra Materia</button>
+        </div>
+    </div>
+</div>
+
+    <div id="pdf-import-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Importa Valutazioni da PDF</h3>
+                <button class="close-btn" onclick="closeModal('pdf-import-modal')">×</button>
+            </div>
+            <div class="modal-body">
+                <p style="font-size: 12px; color: #64748b; margin-bottom: 15px;">
+                    Seleziona il PDF scaricato dal registro elettronico. Il sistema proverà ad estrarre automaticamente materie, voti e date.
+                </p>
+                <div class="form-group">
+                    <label>Seleziona File PDF</label>
+                    <input type="file" id="pdf-file-input" accept="application/pdf">
+                </div>
+                <div id="pdf-loading-spinner" class="loading-spinner" style="display: none;"></div>
+                <div id="pdf-import-status" style="font-size: 11px; margin-top: 10px; font-weight: 600;"></div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-cancel" onclick="closeModal('pdf-import-modal')">Annulla</button>
+                <button class="btn-primary" id="btn-start-pdf-import" onclick="handlePDFImport()">
+                    Avvia Importazione
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="grade-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="grade-modal-title">Registra Valutazione</h3>
+                <button class="close-btn" onclick="closeModal('grade-modal')">×</button>
+            </div>
+            <input type="hidden" id="current-subject-id">
+            <input type="hidden" id="is-simulation-flag" value="false">
+            <div class="modal-body">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label id="grade-label">Valutazione</label>
+                        <div style="display: flex; align-items: center; gap: 10px;" id="grade-input-wrapper">
+                            <input type="number" id="grade-value" min="1" max="10" step="0.05" placeholder="Es: 7.15">
+                            <select id="grade-annotation-select" style="display:none; width:100%; padding:10px; border:1px solid #cbd5e0; border-radius:6px; font-size:13px;">
+                                <optgroup label="Annotazioni">
+                                    <option value="G">G (Giustifica)</option>
+                                    <option value="-">- (Meno)</option>
+                                    <option value="+">+ (Positivo)</option>
+                                </optgroup>
+                                <optgroup label="Giudizi">
+                                    <option value="Moltissimo">Moltissimo</option>
+                                    <option value="Ottimo">Ottimo</option>
+                                    <option value="Distinto">Distinto</option>
+                                    <option value="Molto">Molto</option>
+                                    <option value="Buono">Buono</option>
+                                    <option value="Discreto">Discreto</option>
+                                    <option value="Sufficiente">Sufficiente</option>
+                                    <option value="Insufficiente">Insufficiente</option>
+                                    <option value="Mediocre">Mediocre</option>
+                                </optgroup>
+                            </select>
+                            <div id="grade-graphic-display" class="grade-bubble g-grey" style="flex-shrink: 0; display: none;">-</div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Tipologia Prova</label>
+                        <select id="grade-type">
+                            <option value="Scritto">Scritto</option>
+                            <option value="Orale">Orale</option>
+                            <option value="Pratico">Pratico</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Data Prova</label>
+                        <input type="date" id="grade-date">
+                    </div>
+                    <div class="form-group">
+                        <label>Mese</label>
+                        <select id="grade-month">
+                            <option value="9">Settembre</option><option value="10">Ottobre</option><option value="11">Novembre</option>
+                            <option value="12">Dicembre</option><option value="1">Gennaio</option><option value="2">Febbraio</option>
+                            <option value="3">Marzo</option><option value="4">Aprile</option><option value="5">Maggio</option><option value="6">Giugno</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Peso (%) per Media</label>
+                        <input type="number" id="grade-weight" value="100" min="0" max="200" step="10">
+                    </div>
+                    <div class="form-group">
+                        <label>Argomento della Verifica</label>
+                        <input type="text" id="grade-desc" placeholder="Es: Verifica sulle funzioni e limiti">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Commento Docente</label>
+                    <textarea id="grade-comment" style="width:100%; border-radius:6px; border:1px solid #cbd5e0; padding:10px; font-size:13px;" rows="2" placeholder="Note del professore sulla prova..."></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-cancel" onclick="closeModal('grade-modal')">Chiudi</button>
+                <button class="btn-primary" id="btn-save-grade" onclick="saveGrade()">Salva nel Registro</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="user-settings-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Personalizza Profilo</h3>
+                <button class="close-btn" onclick="closeModal('user-settings-modal')">×</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>Nome Studente</label>
+                    <input type="text" id="input-user-name" placeholder="Es: Lorenzo Alejandro">
+                </div>
+                <div class="form-group">
+                    <label>Classe / Info</label>
+                    <input type="text" id="input-user-class" placeholder="Es: Classe 1 TrED • Registro Unificato">
+                </div>
+                <hr style="margin: 15px 0; border: 0; border-top: 1px solid var(--border-color);">
+                <h4 style="font-size: 12px; margin-bottom: 10px; color: var(--argo-blue-text);">Configurazione Periodi</h4>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Inizio 1° Quadrimestre</label>
+                        <input type="date" id="term1-start">
+                    </div>
+                    <div class="form-group">
+                        <label>Fine 1° Quadrimestre</label>
+                        <input type="date" id="term1-end">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Fine 2° Quadrimestre</label>
+                        <input type="date" id="term2-end">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-cancel" onclick="closeModal('user-settings-modal')">Annulla</button>
+                <button class="btn-cancel" id="btn-logout" style="background-color:#fee2e2; color:#ef4444; display:none;" onclick="logout()">Disconnetti</button>
+                <button class="btn-primary teal-btn" onclick="saveUserSettings()">Salva Profilo</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="subject-detail-modal" class="modal">
+        <div class="modal-content modal-content-large">
+            <div class="modal-header">
+                <div style="display: flex; align-items: center; gap: 12px;">
+                    <div id="detail-sub-avatar" class="avatar-circle">?</div>
+                    <h3 id="detail-sub-name">Materia</h3>
+                </div>
+                <button class="close-btn" onclick="closeModal('subject-detail-modal')">×</button>
+            </div>
+            <div class="modal-body">
+                <div class="detail-averages-grid">
+                    <div class="detail-stat-box"><h6>SCRITTI</h6><p id="avg-scritti">-</p></div>
+                    <div class="detail-stat-box"><h6>ORALI</h6><p id="avg-orali">-</p></div>
+                    <div class="detail-stat-box"><h6>PRATICI</h6><p id="avg-pratici">-</p></div>
+                </div>
+
+                <!-- WIDGET COSA DEVO PRENDERE -->
+                <div class="premium-card" id="needed-grade-container" style="margin-bottom: 20px; background: linear-gradient(135deg, #5AC8FA, #007AFF); color: white;">
+                    <h4 style="font-size: 12px; margin-bottom: 5px; opacity: 0.9;">🎯 COSA DEVO PRENDERE?</h4>
+                    <p id="needed-grade-text" style="font-size: 14px; font-weight: 700;">Imposta un obiettivo per calcolare il voto necessario.</p>
+                    <div id="needed-grade-subtext" style="font-size: 10px; margin-top: 4px; opacity: 0.8;"></div>
+                </div>
+                
+                <div class="premium-card">
+                    <h4 style="font-size: 12px; margin-bottom: 10px;">Andamento Voti <span id="detail-subject-avg" style="margin-left:10px; color:var(--argo-teal); font-weight:800;"></span></h4>
+                    <div class="detail-chart-container" style="position: relative;">
+                        <canvas id="single-subject-chart-canvas"></canvas>
+                    </div>
+                </div>
+
+                <div class="premium-card margin-top-20">
+                    <h4 style="font-size: 12px; margin-bottom: 10px;">Distribuzione Voti Materia</h4>
+                    <div class="detail-chart-container" style="height: 150px; position: relative;">
+                        <canvas id="subject-grade-distribution-chart-canvas"></canvas>
+                    </div>
+                </div>
+
+                <div id="prediction-info-box" class="predicted-row-box" style="display: none;">
+                    <div>
+                        <div style="font-size: 10px; font-weight: 800; color: #3b82f6;">PREVISIONE ATTIVA</div>
+                        <div style="font-size: 11px; color: #1e40af;" id="pred-averages-text">Media Materia: -- | Media Generale: --</div>
+                    </div>
+                    <div style="display: flex; gap: 10px; align-items: center;">
+                        <button class="btn-primary" style="padding: 6px 12px; font-size: 10px; background-color: #3b82f6;" onclick="convertPredictionToOfficial()">Registra Voto</button>
+                        <button class="btn-delete-task" onclick="clearSimulationFromDetail()">Rimuovi</button>
+                    </div>
+                </div>
+
+                <div class="margin-top-20">
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; flex-wrap: wrap; gap: 10px;">
+                        <h4 style="font-size: 14px; color: var(--argo-blue-text);">Elenco Valutazioni</h4>
+                        <div style="display: flex; gap: 8px;">
+                            <button class="btn-primary" style="padding: 6px 14px; font-size: 11px;" onclick="openOfficialGrade()" title="Aggiungi voto reale">＋ Voto</button>
+                            <button class="btn-primary" style="padding: 6px 14px; font-size: 11px; background-color: #8b5cf6;" onclick="openAnnotationModal()" title="Aggiungi nota o giudizio">＋ Nota</button>
+                            <button class="btn-primary" style="padding: 6px 14px; font-size: 11px; background-color: #3b82f6;" onclick="promptPrediction()" title="Simula un voto">🔮 Simula</button>
+                        </div>
+                    </div>
+                    <div id="detail-grades-list" style="max-height: 200px; overflow-y: auto;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="scrutinio-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Modifica Esito Periodico</h3>
+                <button class="close-btn" onclick="closeModal('scrutinio-modal')">×</button>
+            </div>
+            <input type="hidden" id="scrutinio-edit-sub-id">
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>Insegnamento Selezionato</label>
+                    <input type="text" id="scrutinio-edit-sub-name" disabled class="disabled-input">
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Voto Scrutinio (Intero)</label>
+                        <input type="number" id="scrutinio-input-voto" min="2" max="10" placeholder="Voto">
+                    </div>
+                    <div class="form-group">
+                        <label>Ore Assenza Accumulate</label>
+                        <input type="number" id="scrutinio-input-assenze" min="0" placeholder="Ore">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-cancel" onclick="closeModal('scrutinio-modal')">Annulla</button>
+                <button class="btn-primary" onclick="saveScrutinioChanges()">Applica Valutazione</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="attendance-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Registra Evento Appello</h3>
+                <button class="close-btn" onclick="closeModal('attendance-modal')">×</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>Tipo di Evento</label>
+                    <select id="att-type">
+                        <option value="Assenza">❌ Assenza</option>
+                        <option value="Ritardo">🕒 Ritardo</option>
+                        <option value="Uscita">🚪 Uscita Anticipata</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Data</label>
+                    <input type="date" id="att-date">
+                </div>
+                <div class="form-group">
+                    <label>Numero Ore di Assenza (Efetive)</label>
+                    <input type="number" id="att-hours" placeholder="Es: 1, 2, 6..." min="1" max="10">
+                </div>
+                <div class="form-group">
+                    <label>Motivazione / Nota</label>
+                    <input type="text" id="att-reason" placeholder="Es: Motivi di salute, treno in ritardo...">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-cancel" onclick="closeModal('attendance-modal')">Annulla</button>
+                <button class="btn-primary teal-btn" onclick="commitAttendance()">Registra</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="vacations-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Gestione Vacanze & Giorni Liberi</h3>
+                <button class="close-btn" onclick="closeModal('vacations-modal')">×</button>
+            </div>
+            <div class="modal-body">
+                <p style="font-size: 11px; color: #64748b; margin-bottom: 15px;">Aggiungi periodi di vacanza o singoli giorni senza lezione per organizzare il tuo piano di studio.</p>
+                <input type="hidden" id="vac-edit-id">
+                <div class="form-group">
+                    <label>Descrizione (es. Vacanze di Natale)</label>
+                    <input type="text" id="vac-desc" placeholder="Nome vacanza...">
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Dalla Data</label>
+                        <input type="date" id="vac-start">
+                    </div>
+                    <div class="form-group">
+                        <label>Alla Data (inclusa)</label>
+                        <input type="date" id="vac-end">
+                    </div>
+                </div>
+                <div id="vacations-list-hook" class="margin-top-15" style="max-height: 150px; overflow-y: auto;"></div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-cancel" onclick="closeModal('vacations-modal')">Chiudi</button>
+                <button class="btn-primary teal-btn" id="btn-commit-vacation" onclick="commitVacation()">Aggiungi Periodo</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast-container" class="toast-container"></div>
+
+    <div id="chart-tooltip" class="chart-tooltip"></div>
+
+    <script src="script.js"></script>
+</body>
+</html>
